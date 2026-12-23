@@ -78,8 +78,30 @@ list_t *CreateBuffer(size_t sizeKiB) {
 		AppendNode(buffer);
 	}
 
-	printf("size is now: %lu\n", sizeof(CreateBuffer));
 
 	return buffer;
+}
+
+
+size_t* Shuffle(list_t *l) {
+	srand(time(NULL));
+	size_t *order = malloc(sizeof(size_t) * l->nodes);
+
+	for (size_t i = 0; i < l->nodes; i++) {
+		order[i] = i;
+	}
+	// Randomize order
+	for (size_t i = l->nodes - 1; i > 0; i--) {
+		size_t j = rand() % (i + 1);   // random position from 0
+		size_t tmp = order[i];         // swap order[i] and order[j]
+    		order[i] = order[j];
+    		order[j] = tmp;
+	}
+
+	for (size_t i = 0; i < l->nodes; i++) {
+		printf("order[%lu]: %lu\n", i, order[i]);
+	}
+
+	return order;
 }
 
