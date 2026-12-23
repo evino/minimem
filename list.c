@@ -1,0 +1,85 @@
+#include "list.h"
+
+// Node data structure
+typedef struct node node_t;
+struct node {
+	node_t *next;
+	char padding[56];
+};
+
+
+// List data structure
+struct list {
+	node_t *head;
+	node_t *tail;
+	// node_t *cursor;
+	size_t nodes;
+	size_t buffer_size_KiB;
+};
+
+// Node constructor
+node_t *NewNode() {
+	node_t *n = malloc(sizeof(node_t));
+	n->next = NULL;
+
+	return n;
+}
+
+// Node destructor
+void DeleteNode(node_t **n) {
+	if (*n != NULL) {
+		*n = NULL;
+		// **n = NULL;
+	}
+
+	free(*n);
+	// free(**n);
+}
+
+// List Constructor
+list_t *NewList() {
+	list_t *l = malloc(sizeof(list_t));
+	l->head = NULL;
+	l->tail = NULL;
+	l->nodes = 0;
+	l->buffer_size_KiB=0;
+
+	return l;
+}
+
+// Append Node
+int AppendNode(list_t *l) {
+	// if (((l->nodes * 64) >= l->buffer_size_KiB) && l->nodes > 0) {
+	//	return 1;
+	// }
+
+	node_t *n = NewNode();
+	// if list is initially empty
+	if (l->head == NULL && l->nodes == 0) {
+		l->head = n;
+		l->tail = n;
+		l->nodes += 1;
+		return 0;
+	}
+
+	l->tail->next = n;
+	l->tail = n;
+	l->nodes += 1;
+
+	return 0;
+}
+
+// Create buffer sized to what user defined
+list_t *CreateBuffer(size_t sizeKiB) {
+	size_t nodesNeeded = (sizeKiB / 64) * 1000;
+	printf("nodes needed: %lu\n", nodesNeeded);
+	list_t *buffer = NewList();
+	for (size_t i = 0; i < nodesNeeded; i += 1) {
+		AppendNode(buffer);
+	}
+
+	printf("size is now: %lu\n", sizeof(CreateBuffer));
+
+	return buffer;
+}
+
