@@ -49,10 +49,6 @@ list_t *NewList() {
 
 // Append Node
 int AppendNode(list_t *l) {
-	// if (((l->nodes * 64) >= l->buffer_size_KiB) && l->nodes > 0) {
-	//	return 1;
-	// }
-
 	node_t *n = NewNode();
 	// if list is initially empty
 	if (l->head == NULL && l->nodes == 0) {
@@ -74,9 +70,12 @@ list_t *CreateBuffer(size_t sizeKiB) {
 	size_t nodesNeeded = (sizeKiB / 64) * 1000;
 	printf("nodes needed: %lu\n", nodesNeeded);
 	list_t *buffer = NewList();
-	for (size_t i = 0; i < nodesNeeded; i += 1) {
-		AppendNode(buffer);
-	}
+
+	buffer->head = malloc(nodesNeeded * sizeof(node_t));
+	buffer->nodes = nodesNeeded;
+//	for (size_t i = 0; i < nodesNeeded; i += 1) {
+//		AppendNode(buffer);
+//	}
 
 
 	return buffer;
@@ -98,9 +97,9 @@ size_t* Shuffle(list_t *l) {
     		order[j] = tmp;
 	}
 
-	for (size_t i = 0; i < l->nodes; i++) {
-		printf("order[%lu]: %lu\n", i, order[i]);
-	}
+	//for (size_t i = 0; i < l->nodes; i++) {
+	//	printf("order[%lu]: %lu\n", i, order[i]);
+	//}
 
 	return order;
 }
@@ -109,9 +108,20 @@ void Chase(list_t *l) {
 	size_t *randomizedOrder = Shuffle(l);
 	node_t *node_ptr = l->head;
 
-	for (size_t i = 0; i < l->nodes; i += 1) {
-		node_ptr = l->head + (randomizedOrder[i] * sizeof(node_t));
+	for (size_t i = 0; i < l->nodes; i++) {
+        	node_t *from = l->head + randomizedOrder[i];
+        	node_t *to   = l->head + randomizedOrder[(i + 1) % l->nodes];
+        	from->next = to;
 	}
+	struct timespec t0, t1;
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	for (size_t i = 0; i < l->nodes; i += 1) {
+		node_ptr = node_ptr->next;
+		// printf("addr: %x\n", node_ptr);
+	}
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+	printf("%.2f ns per hop (%p)\n", ns / l->nodes, (void *)node_ptr);
 
 	return;
 }
