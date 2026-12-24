@@ -105,3 +105,14 @@ size_t* Shuffle(list_t *l) {
 	return order;
 }
 
+void Chase(list_t *l) {
+	size_t *randomizedOrder = Shuffle(l);
+	node_t *node_ptr = l->head;
+
+	for (size_t i = 0; i < l->nodes; i += 1) {
+		node_ptr = l->head + (randomizedOrder[i] * sizeof(node_t));
+	}
+
+	return;
+}
+

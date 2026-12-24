@@ -15,3 +15,7 @@ list_t *CreateBuffer(size_t sizeKiB);
 
 // Returns array of shuffled ordering
 size_t* Shuffle(list_t *l);
+
+// Does chase alg thru list
+void Chase(list_t *l);
+
