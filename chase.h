@@ -15,6 +15,7 @@ list_t *CreateBuffer(size_t sizeKiB);
 // Does nothing if the list is already NULL.
 void DeleteList(list_t **l);
 
-// Links the nodes into a random cycle, follows it once around, and prints the
-// average time per hop. Returns 0 on success, or prints an error and returns -1.
+// Links the nodes into a random cycle, times several trials of following it, and
+// prints the minimum and median time per hop. Returns 0 on success, or prints an
+// error and returns -1.
 int Chase(list_t *l);

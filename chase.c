@@ -9,6 +9,13 @@
 // touches a different line.
 #define CACHE_LINE_BYTES 64
 
+// Number of timed trials. Odd, so the median is a single trial's result.
+#define TRIALS 11
+
+// Each trial makes at least this many hops, so timer overhead is negligible
+// even for small buffers.
+#define MIN_HOPS_PER_TRIAL 1000000
+
 typedef struct node node_t;
 struct node {
 	node_t *next;
@@ -21,6 +28,15 @@ struct list {
 	node_t *nodes;
 	size_t count;
 };
+
+// Prints the size in KiB, or in MiB once it reaches 1 MiB
+static void PrintBufferSize(size_t sizeKiB, size_t count) {
+	if (sizeKiB < 1024) {
+		printf("buffer size: %zu KiB (%zu nodes)\n", sizeKiB, count);
+	} else {
+		printf("buffer size: %.2f MiB (%zu nodes)\n", sizeKiB / 1024.0, count);
+	}
+}
 
 list_t *CreateBuffer(size_t sizeKiB) {
 	if (sizeKiB == 0) {
@@ -37,7 +53,7 @@ list_t *CreateBuffer(size_t sizeKiB) {
 	}
 
 	size_t count = sizeKiB * 1024 / sizeof(node_t);
-	printf("nodes needed: %zu\n", count);
+	PrintBufferSize(sizeKiB, count);
 
 	list_t *l = malloc(sizeof(*l));
 	if (l == NULL) {
@@ -45,7 +61,8 @@ list_t *CreateBuffer(size_t sizeKiB) {
 		return NULL;
 	}
 
-	l->nodes = malloc(count * sizeof(*l->nodes));
+	// Align to the cache line so that no node straddles two lines
+	l->nodes = aligned_alloc(CACHE_LINE_BYTES, count * sizeof(*l->nodes));
 	if (l->nodes == NULL) {
 		perror("error: could not allocate buffer");
 		free(l);
@@ -114,6 +131,24 @@ static double ElapsedNs(struct timespec start, struct timespec end) {
 	return (end.tv_sec - start.tv_sec) * 1e9 + (end.tv_nsec - start.tv_nsec);
 }
 
+// qsort comparator for ascending doubles
+static int CompareDoubles(const void *a, const void *b) {
+	double x = *(const double *)a;
+	double y = *(const double *)b;
+	return (x > y) - (x < y);
+}
+
+// Follows the chain for the given number of hops and returns the final node.
+// Each load depends on the previous one, so the CPU can't overlap them and the
+// loop time reflects memory latency.
+static node_t *Follow(node_t *node, size_t hops) {
+	for (size_t i = 0; i < hops; i++) {
+		node = node->next;
+	}
+
+	return node;
+}
+
 int Chase(list_t *l) {
 	if (l == NULL) {
 		fprintf(stderr, "error: Chase called without a list\n");
@@ -124,25 +159,38 @@ int Chase(list_t *l) {
 		return -1;
 	}
 
-	node_t *node = l->nodes;
-	struct timespec start, end;
+	// Use whole laps so every node is visited equally often
+	size_t laps = (MIN_HOPS_PER_TRIAL + l->count - 1) / l->count;
+	size_t hops = laps * l->count;
+	double nsPerHop[TRIALS];
 
-	// Each load depends on the previous one, so the CPU can't overlap them and
-	// the loop time reflects memory latency.
-	if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
-		perror("error: could not read clock");
-		return -1;
-	}
-	for (size_t i = 0; i < l->count; i++) {
-		node = node->next;
-	}
-	if (clock_gettime(CLOCK_MONOTONIC, &end) != 0) {
-		perror("error: could not read clock");
-		return -1;
+	// Untimed warm-up lap, so the first trial starts with the same cache state
+	// as the rest
+	node_t *node = Follow(l->nodes, l->count);
+
+	for (size_t t = 0; t < TRIALS; t++) {
+		struct timespec start, end;
+
+		if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
+			perror("error: could not read clock");
+			return -1;
+		}
+		node = Follow(node, hops);
+		if (clock_gettime(CLOCK_MONOTONIC, &end) != 0) {
+			perror("error: could not read clock");
+			return -1;
+		}
+
+		nsPerHop[t] = ElapsedNs(start, end) / hops;
 	}
 
-	// Printing the final pointer uses the loop's result, which stops the
+	qsort(nsPerHop, TRIALS, sizeof(nsPerHop[0]), CompareDoubles);
+
+	// The minimum is the run with the least interference, and the median is the
+	// typical run. A large gap between them means the machine was noisy.
+	// Printing the final pointer uses the result of the chase, which stops the
 	// compiler from optimizing the loop away.
-	printf("%.2f ns per hop (%p)\n", ElapsedNs(start, end) / l->count, (void *)node);
+	printf("min %.2f ns per hop, median %.2f ns per hop (%d trials of %zu hops, %p)\n",
+	       nsPerHop[0], nsPerHop[TRIALS / 2], TRIALS, hops, (void *)node);
 	return 0;
 }
