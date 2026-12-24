@@ -29,15 +29,6 @@ struct list {
 	size_t count;
 };
 
-// Prints the size in KiB, or in MiB once it reaches 1 MiB
-static void PrintBufferSize(size_t sizeKiB, size_t count) {
-	if (sizeKiB < 1024) {
-		printf("buffer size: %zu KiB (%zu nodes)\n", sizeKiB, count);
-	} else {
-		printf("buffer size: %.2f MiB (%zu nodes)\n", sizeKiB / 1024.0, count);
-	}
-}
-
 list_t *CreateBuffer(size_t sizeKiB) {
 	if (sizeKiB == 0) {
 		fprintf(stderr, "error: buffer size must be at least 1 KiB\n");
@@ -53,7 +44,6 @@ list_t *CreateBuffer(size_t sizeKiB) {
 	}
 
 	size_t count = sizeKiB * 1024 / sizeof(node_t);
-	PrintBufferSize(sizeKiB, count);
 
 	list_t *l = malloc(sizeof(*l));
 	if (l == NULL) {
@@ -149,9 +139,9 @@ static node_t *Follow(node_t *node, size_t hops) {
 	return node;
 }
 
-int Chase(list_t *l) {
-	if (l == NULL) {
-		fprintf(stderr, "error: Chase called without a list\n");
+int Chase(list_t *l, chase_result_t *result) {
+	if (l == NULL || result == NULL) {
+		fprintf(stderr, "error: Chase called without a list or result\n");
 		return -1;
 	}
 
@@ -188,9 +178,16 @@ int Chase(list_t *l) {
 
 	// The minimum is the run with the least interference, and the median is the
 	// typical run. A large gap between them means the machine was noisy.
-	// Printing the final pointer uses the result of the chase, which stops the
-	// compiler from optimizing the loop away.
-	printf("min %.2f ns per hop, median %.2f ns per hop (%d trials of %zu hops, %p)\n",
-	       nsPerHop[0], nsPerHop[TRIALS / 2], TRIALS, hops, (void *)node);
+	result->minNs = nsPerHop[0];
+	result->medianNs = nsPerHop[TRIALS / 2];
+	result->trials = TRIALS;
+	result->hopsPerTrial = hops;
+
+	// Storing the final pointer in a volatile uses the result of the chase,
+	// which stops the compiler from optimizing the loop away
+	static node_t *volatile sink;
+	sink = node;
+	(void)sink;
+
 	return 0;
 }
