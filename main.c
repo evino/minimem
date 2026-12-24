@@ -1,12 +1,19 @@
-#include "list.h"
+#include "chase.h"
 
-int main(int argc, char **argv) {
-	printf("Hello from main\n");
+#include <stdlib.h>
 
-	size_t bufferSizeKiB = 12000;
-	list_t *buffer = CreateBuffer(bufferSizeKiB);
-	Chase(buffer);
+// Choose a size relative to the CPU's caches: a buffer that fits in a given
+// cache level measures that level, and a larger one spills into the next.
+#define BUFFER_SIZE_KIB 12000
 
-	return 0;
+int main(void) {
+	list_t *buffer = CreateBuffer(BUFFER_SIZE_KIB);
+	if (buffer == NULL) {
+		return EXIT_FAILURE;
+	}
+
+	int result = Chase(buffer);
+	DeleteList(&buffer);
+
+	return result == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
-
